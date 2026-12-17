@@ -10,9 +10,9 @@ Chengkun Li, Kai Chen, Shi Qiu, Jason Ying-Kuen Chan, Qi Dou<br>
 [![IROS 2025 Paper](https://img.shields.io/badge/IROS%202025-Paper-B31B1B.svg)](https://doi.org/10.1109/IROS60139.2025.11247248)
 [![Data and Evaluation](https://img.shields.io/badge/Data-Evaluation%20Protocol-228963.svg)](DATA.md)
 
-![Moving dividers compare 3DGS on the left with GSR² on the right across synchronized RGB, depth and surface normal renderings.](assets/c3vd-comparison.gif)
+![Six synchronized panels compare 3DGS and GSR². The first three show RGB, depth and surface normals on C3VD. The last three show the same outputs on SCARED.](assets/teaser.gif)
 
-*C3VD · `trans_t1_a` · Each divider reveals 3DGS (7k steps) on the left and GSR² (20k steps) on the right along the same camera path.*
+*Each moving divider shows **3DGS** (7k steps) on the left and **GSR²** (20k steps) on the right. Both methods follow the same camera path within each scene.*
 
 ## 🌟 Highlights
 
@@ -79,7 +79,7 @@ python benchmark.py C3VD
 
 ## 📊 Experimental Results
 
-We re-evaluated the **archived checkpoints** on 26 held-out views across three C3VD scenes, weighting each scene equally. The animation above follows the original visualization trajectory.
+We re-evaluated the **archived checkpoints** on 26 held-out views across three C3VD scenes, weighting each scene equally. The teaser uses the visualization sequences for C3VD (`trans_t1_a`) and SCARED (`dataset9k1`). The scores below cover C3VD only.
 
 | Method | Steps | PSNR (dB) ↑ | SSIM ↑ | LPIPS ↓ | Depth RMSE (mm) ↓ | Normal MAE (°) ↓ |
 |:--|--:|--:|--:|--:|--:|--:|
@@ -175,4 +175,4 @@ One complete 20k run with the default `dn` preset on an A800 gave 34.060 dB PSNR
 
 We build on [3D Gaussian Splatting](https://github.com/graphdeco-inria/gaussian-splatting), [GS-IR](https://github.com/lzhnb/GS-IR) and [nvdiffrast](https://github.com/NVlabs/nvdiffrast). See the [upstream research license](LICENSE.md) and [dataset terms](DATA.md).
 
-The animation pairs our archived renders of [C3VD](https://durrlab.github.io/C3VD/) by Bobrow et al. ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). The method figure by Li et al. is reproduced from the [project page](https://med-air.github.io/GSR2/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+The teaser uses our renderings of [C3VD](https://durrlab.github.io/C3VD/) by Bobrow et al. ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)) and [SCARED](https://endovissub2019-scared.grand-challenge.org/) (EndoVis 2019). The method figure by Li et al. is reproduced from the [project page](https://med-air.github.io/GSR2/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
