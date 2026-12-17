@@ -10,9 +10,9 @@ Chengkun Li, Kai Chen, Shi Qiu, Jason Ying-Kuen Chan, Qi Dou<br>
 [![IROS 2025 Paper](https://img.shields.io/badge/IROS%202025-Paper-B31B1B.svg)](https://doi.org/10.1109/IROS60139.2025.11247248)
 [![Data and Evaluation](https://img.shields.io/badge/Data-Evaluation%20Protocol-228963.svg)](DATA.md)
 
-![Synchronized C3VD reconstruction. Top row, 3DGS at 7k steps. Bottom row, GSR² at 20k steps. Columns show RGB, depth and surface normals.](assets/c3vd.gif)
+![Moving dividers compare 3DGS on the left with GSR² on the right across synchronized RGB, depth and surface normal renderings.](assets/c3vd-comparison.gif)
 
-*Same camera path on C3VD (`trans_t1_a`). Watch the depth and surface normals around the central opening as the camera moves.*
+*C3VD · `trans_t1_a` · Each divider reveals 3DGS (7k steps) on the left and GSR² (20k steps) on the right along the same camera path.*
 
 ## 🌟 Highlights
 
