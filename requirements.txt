@@ -1,0 +1,9 @@
+numpy>=1.26,<2.3
+opencv-python-headless>=4.9
+Pillow
+plyfile
+tqdm
+lpips==0.1.4
+ninja
+kornia==0.8.1
+git+https://github.com/NVlabs/nvdiffrast.git@v0.3.4

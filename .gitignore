@@ -1,0 +1,12 @@
+__pycache__/
+.venv/
+gs_ir/
+data/
+weights/
+output/
+*.pt
+*.pth
+*.zip
+*.npy
+*.ply
+.ruff_cache/
