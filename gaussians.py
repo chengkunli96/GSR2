@@ -106,3 +106,16 @@ def densify(model, optimizer, gradient, extent, step):
                 state[name] = moments[valid]
             optimizer.state[param] = state
         group["params"][0] = model[key] = param
+
+
+@torch.no_grad()
+def update_density(model, optimizer, stats, pred, extent, step):
+    """Accumulate screen-space gradients over visible views during initialization."""
+    visible = pred.radii > 0
+    stats[visible, 0] += pred.screen.grad[visible, :2].norm(dim=1)
+    stats[visible, 1] += 1
+    if step > 500 and step % 100 == 0:
+        gradient = stats[:, 0] / stats[:, 1].clamp_min(1)
+        densify(model, optimizer, gradient, extent, step)
+        return stats.new_zeros(len(model["xyz"]), 2)
+    return stats

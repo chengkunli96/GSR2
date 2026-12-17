@@ -1,9 +1,9 @@
-numpy>=1.26,<2.3
-opencv-python-headless>=4.9
-Pillow
-plyfile
-tqdm
+numpy==2.2.6
+opencv-python-headless==5.0.0.93
+Pillow==12.3.0
+plyfile==1.1.3
+tqdm==4.70.1
 lpips==0.1.4
-ninja
+ninja==1.13.2
 kornia==0.8.1
-git+https://github.com/NVlabs/nvdiffrast.git@v0.3.4
+nvdiffrast @ https://codeload.github.com/NVlabs/nvdiffrast/tar.gz/refs/tags/v0.3.4#sha256=eeee39632a06c78ddcd8ec0bc3b599176cb254ebcf4a3fca93d78e3d0661016a

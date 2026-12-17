@@ -91,5 +91,68 @@
     "ssim": 0.968506,
     "lpips": 0.078067,
     "rmse_mm": 5.595361
+  },
+  "initial/trans_t1_a.pt": {
+    "psnr": 35.074963,
+    "ssim": 0.917831,
+    "lpips": 0.345984,
+    "normal_deg": 32.801449,
+    "rmse_mm": 4.348213
+  },
+  "initial/desc_t4_a.pt": {
+    "psnr": 27.868277,
+    "ssim": 0.881838,
+    "lpips": 0.260665,
+    "normal_deg": 51.700768,
+    "rmse_mm": 6.335252
+  },
+  "initial/sigmoid_t2_a.pt": {
+    "psnr": 31.415543,
+    "ssim": 0.837274,
+    "lpips": 0.366977,
+    "normal_deg": 35.928082,
+    "rmse_mm": 4.212282
+  },
+  "initial/depth/trans_t1_a.pt": {
+    "psnr": 34.296936,
+    "ssim": 0.915744,
+    "lpips": 0.345899,
+    "normal_deg": 33.025181,
+    "rmse_mm": 3.848758
+  },
+  "initial/depth/desc_t4_a.pt": {
+    "psnr": 30.094221,
+    "ssim": 0.886058,
+    "lpips": 0.239197,
+    "normal_deg": 46.792931,
+    "rmse_mm": 5.973215
+  },
+  "initial/depth/sigmoid_t2_a.pt": {
+    "psnr": 31.735744,
+    "ssim": 0.838059,
+    "lpips": 0.36623,
+    "normal_deg": 32.07058,
+    "rmse_mm": 4.089448
+  },
+  "initial/none/trans_t1_a.pt": {
+    "psnr": 34.999634,
+    "ssim": 0.916306,
+    "lpips": 0.348241,
+    "normal_deg": 36.655102,
+    "rmse_mm": 4.151711
+  },
+  "initial/none/desc_t4_a.pt": {
+    "psnr": 28.87904,
+    "ssim": 0.880204,
+    "lpips": 0.267132,
+    "normal_deg": 51.556999,
+    "rmse_mm": 8.410379
+  },
+  "initial/none/sigmoid_t2_a.pt": {
+    "psnr": 31.762739,
+    "ssim": 0.839573,
+    "lpips": 0.365125,
+    "normal_deg": 33.725464,
+    "rmse_mm": 3.455812
   }
 }

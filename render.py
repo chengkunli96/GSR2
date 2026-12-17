@@ -1,76 +1,72 @@
-"""Shared rasterization for radiance, reflectance and geometry."""
+"""Render the test poses as RGB, depth in millimeters and world-space normals."""
 
-from math import exp
-from typing import NamedTuple
+import argparse
+from pathlib import Path
 
+import numpy as np
 import torch
-import torch.nn.functional as F
-from diff_gaussian_rasterization import (
-    GaussianRasterizationSettings,
-    GaussianRasterizer,
-)
+from torchvision.utils import save_image
+
+from renderer import render
+from scene import SCENES, cameras
 
 
-class Render(NamedTuple):
-    rgb: torch.Tensor
-    depth: torch.Tensor
-    normal: torch.Tensor
-    depth_normal: torch.Tensor
-    screen: torch.Tensor
-    radii: torch.Tensor
-
-
-def render(cam, model, degree=3, color=None, normal=None, test=False, derive=False):
-    _, h, w = cam.rgb.shape
-    settings = GaussianRasterizationSettings(
-        image_height=h,
-        image_width=w,
-        tanfovx=cam.tx,
-        tanfovy=cam.ty,
-        bg=cam.rgb.new_zeros(3),
-        scale_modifier=1.0,
-        viewmatrix=cam.view,
-        projmatrix=cam.proj,
-        sh_degree=degree,
-        campos=cam.center,
-        prefiltered=False,
-        debug=False,
-        inference=test,
-        argmax_depth=False,
+def view_args(description):
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument(
+        "-m", "--model", type=Path, required=True, help="Training directory or .pt checkpoint"
     )
-    screen = torch.zeros_like(model["xyz"], requires_grad=True)
-    rgb, radii, alpha, depth, dn, n, *_ = GaussianRasterizer(settings)(
-        means3D=model["xyz"],
-        means2D=screen,
-        opacities=model["opacity"].sigmoid(),
-        normal=F.normalize(model["normal"]) if normal is None else normal,
-        albedo=model["albedo"].sigmoid(),
-        roughness=model["roughness"].sigmoid(),
-        metallic=model["metallic"].sigmoid(),
-        scales=model["scaling"].exp(),
-        rotations=F.normalize(model["rotation"]),
-        colors_precomp=color,
-        shs=torch.cat((model["dc"], model["rest"]), 1) if color is None else None,
-        derive_normal=derive,
+    parser.add_argument(
+        "-s", "--source", type=Path, help="Scene path (default: data/<checkpoint scene>)"
     )
-    if test:
-        alpha = torch.where(alpha < 0.004, 0.0, torch.where(alpha > 0.996, 1.0, alpha))
-        n = n * alpha + (1 - alpha) * n.new_tensor([0, 0, 1])[:, None, None]
-    return Render(rgb, depth[0], F.normalize(n, dim=0), F.normalize(dn, dim=0), screen, radii)
+    parser.add_argument("--pbr", action="store_true", help="Use the auxiliary reflectance branch")
+    return parser
 
 
-def ssim(x, y):
-    g = torch.tensor([exp(-i * i / 4.5) for i in range(-5, 6)])
-    g = (g / g.sum()).to(x)
-    window = torch.outer(g, g).expand(3, 1, 11, 11).contiguous()
+def predict(weights, root=None, *, pbr=False, evaluate=False):
+    """Yield the same floating-point renders for export and evaluation."""
+    if weights.is_dir():
+        weights = weights / "model.pt"
+    checkpoint = torch.load(weights, weights_only=True, map_location="cuda")
+    scene = checkpoint["scene"]
+    root = root or Path("data") / scene
+    if scene != root.name:
+        raise ValueError(f"{weights} is for {scene}, got {root.name}")
+    cfg = SCENES[scene]
+    model = checkpoint["model"]
+    if not all(torch.isfinite(x).all() for x in model.values()):
+        raise ValueError(f"Non-finite parameters in {weights}")
+    if pbr:
+        if checkpoint["iteration"] == checkpoint.get("schedule", [7000])[0]:
+            raise ValueError("The initialization checkpoint has no trained reflectance branch")
+        from reflectance import Light
 
-    def blur(a):
-        return F.conv2d(a, window, padding=5, groups=3)
+        light = Light().eval()
+        light.intensity.copy_(model["light"])
+        light.cube.base.copy_(model["cube"])
+        light.cube.build_mips()
 
-    u, v = blur(x), blur(y)
-    cov = blur(x * y) - u * v
-    var = blur(x * x) - u * u + (blur(y * y) - v * v)
-    return (
-        ((2 * u * v + 0.01**2) * (2 * cov + 0.03**2))
-        / ((u * u + v * v + 0.01**2) * (var + 0.03**2))
-    ).mean()
+    for cam in cameras(root, "test" if evaluate else "render"):
+        color = light(cam, model) if pbr else None
+        pred = render(cam, model, degree=checkpoint.get("degree", 3), color=color, test=True)
+        depth_mm = pred.depth * cfg.scale * cfg.mm_per_unit
+        yield cam, pred, depth_mm, cfg
+
+
+@torch.no_grad()
+def export(weights, root, output, pbr):
+    output.mkdir(parents=True, exist_ok=True)
+    for cam, pred, depth_mm, _ in predict(weights, root, pbr=pbr):
+        save_image(pred.rgb, output / f"{cam.name}.png")
+        save_image(0.5 * (pred.normal + 1), output / f"{cam.name}_normal.png")
+        np.save(output / f"{cam.name}_depth.npy", depth_mm.cpu().numpy())
+
+
+if __name__ == "__main__":
+    parser = view_args(__doc__)
+    parser.add_argument("-o", "--output", type=Path, help="Directory for rendered images")
+    args = parser.parse_args()
+    base = args.model if args.model.is_dir() else Path("output") / args.model.stem
+    folder = args.output or base / ("pbr" if args.pbr else "renders")
+    export(args.model, args.source, folder, args.pbr)
+    print(f"Saved renders to {folder}")

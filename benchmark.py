@@ -1,4 +1,4 @@
-"""Verify an entire dataset against the re-evaluated release checkpoints."""
+"""Evaluate all scenes and check archived weights against measured reference scores."""
 
 import argparse
 import json
@@ -11,24 +11,31 @@ from evaluate import evaluate
 from scene import SCENES
 
 
-def benchmark(data, weights, dataset, prior):
+def benchmark(args):
+    prior = args.prior or "dn"
+    directory = args.weights / "initial" if args.initial else args.weights
+    if prior != "dn":
+        directory /= prior
     reference = json.loads(Path(__file__).with_name("reference.json").read_text())
-    if (dataset == "SCARED" and prior != "dn") or (dataset == "SimCol3D" and prior == "none"):
-        raise ValueError(f"No reference weights for {dataset} with --prior {prior}")
+    results, failures = {}, []
     metric = lpips.LPIPS(net="vgg", verbose=False).cuda().eval()
-    results = {}
-    failures = []
     for scene, cfg in SCENES.items():
-        if cfg.dataset != dataset:
+        if cfg.dataset != args.dataset:
             continue
-        path = Path("" if prior == "dn" else prior) / (scene + ".pt")
-        expected = reference[path.as_posix()]
-        scores = evaluate(data / scene, weights / path, metric)
+        if args.runs:
+            path = args.runs / scene / ("initial.pt" if args.initial else "model.pt")
+        else:
+            path = directory / f"{scene}.pt"
+            key = path.relative_to(args.weights).as_posix()
+            if key not in reference:
+                raise ValueError(f"No archived results for {key}")
+        scores = evaluate(args.data / scene, path, metric)
         results[scene] = scores
-        for key, target in expected.items():
-            tolerance = 0.001 if key in ("lpips", "ssim") else 0.01
-            if not abs(scores[key] - target) <= tolerance:
-                failures.append(f"{scene} {key} expected {target}, measured {scores[key]}")
+        if not args.runs:
+            for name, target in reference[key].items():
+                tolerance = 0.001 if name in ("lpips", "ssim") else 0.01
+                if not abs(scores[name] - target) <= tolerance:
+                    failures.append(f"{scene} {name} expected {target}, measured {scores[name]}")
     rows = list(results.values())
     results["mean"] = {k: mean(r[k] for r in rows) for k in rows[0]}
     print(json.dumps(results, indent=2, allow_nan=False))
@@ -39,8 +46,10 @@ def benchmark(data, weights, dataset, prior):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", choices=["C3VD", "SCARED", "SimCol3D"])
-    parser.add_argument("--prior", choices=["dn", "depth", "none"], default="dn")
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--weights", type=Path, default=Path("weights"))
-    args = parser.parse_args()
-    benchmark(args.data, args.weights, args.dataset, args.prior)
+    parser.add_argument("--initial", action="store_true", help="Evaluate before regularization")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--prior", choices=["dn", "depth", "none"], help="Archived variant")
+    source.add_argument("--runs", type=Path, help="New training runs, one directory per scene")
+    benchmark(parser.parse_args())

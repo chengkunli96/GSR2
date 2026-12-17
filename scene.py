@@ -21,6 +21,14 @@ class Preset(NamedTuple):
     consistency: float = 1.0
     stop: int = 15000
 
+    @property
+    def mm_per_unit(self):
+        return 10 if self.dataset == "SimCol3D" else 1
+
+    @property
+    def depth_cutoff(self):
+        return 500 if self.dataset == "SCARED" else 50
+
 
 SCENES = {
     "desc_t4_a": Preset("C3VD", 1.5, normal=0),
@@ -33,8 +41,22 @@ SCENES = {
 }
 
 
+def training_presets(scene, prior):
+    """Return the initialization and reflectance-stage loss weights."""
+    cfg = SCENES[scene]
+    warmup = Preset(cfg.dataset, cfg.scale, normal=0.2, tv=0.1)
+    if prior == "dn":
+        return warmup, cfg
+    if cfg.dataset == "SCARED" or (cfg.dataset == "SimCol3D" and prior != "depth"):
+        raise ValueError(f"No {prior} preset for {scene}")
+    depth = 0.02 if prior == "depth" else 0.0
+    return warmup._replace(normal=0.0, depth=depth), Preset(
+        cfg.dataset, cfg.scale, normal=0.0, depth=depth
+    )
+
+
 class Camera:
-    def __init__(self, root, meta, frame, train):
+    def __init__(self, root, meta, frame, mode):
         self.name = Path(frame["file_path"]).stem
         with Image.open(root / (frame["file_path"] + ".png")) as image:
             w, h = image.size
@@ -57,13 +79,13 @@ class Camera:
         )
         self.proj = self.view @ proj.T
 
-        if train:
+        if mode == "train":
             depth = np.load(root / "mono_depth" / (self.name + ".npy"))
             normal = cv2.imread(str(root / "normals_from_pretrain_opencv" / (self.name + ".png")))
             self.depth_prior = torch.from_numpy(cv2.resize(depth, size)).float().cuda()
             normal = cv2.cvtColor(cv2.resize(normal, size), cv2.COLOR_BGR2RGB)
             self.normal_prior = torch.from_numpy(normal).cuda().permute(2, 0, 1) / 127.5 - 1
-        else:
+        elif mode == "test":
 
             def read(key, mode):
                 a = cv2.imread(str(root / (frame[key] + ".png")), cv2.IMREAD_UNCHANGED)
@@ -85,7 +107,11 @@ class Camera:
 
 
 def cameras(root, split):
+    """Render mode uses the test poses without reading any geometric ground truth."""
+    mode = split
+    if mode == "render":
+        split = "test"
     meta = json.loads((root / f"transforms_{split}.json").read_text())
     if not meta["frames"]:
         raise ValueError(f"Empty {split} split for {root}")
-    return [Camera(root, meta, f, split == "train") for f in meta["frames"]]
+    return [Camera(root, meta, f, mode) for f in meta["frames"]]
