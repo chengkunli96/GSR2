@@ -25,10 +25,6 @@ class Preset(NamedTuple):
     def mm_per_unit(self):
         return 10 if self.dataset == "SimCol3D" else 1
 
-    @property
-    def depth_cutoff(self):
-        return 500 if self.dataset == "SCARED" else 50
-
 
 SCENES = {
     "desc_t4_a": Preset("C3VD", 1.5, normal=0),
@@ -56,7 +52,7 @@ def training_presets(scene, prior):
 
 
 class Camera:
-    def __init__(self, root, meta, frame, mode):
+    def __init__(self, root, meta, frame, split):
         self.name = Path(frame["file_path"]).stem
         with Image.open(root / (frame["file_path"] + ".png")) as image:
             w, h = image.size
@@ -79,39 +75,16 @@ class Camera:
         )
         self.proj = self.view @ proj.T
 
-        if mode == "train":
+        if split == "train":
             depth = np.load(root / "mono_depth" / (self.name + ".npy"))
             normal = cv2.imread(str(root / "normals_from_pretrain_opencv" / (self.name + ".png")))
             self.depth_prior = torch.from_numpy(cv2.resize(depth, size)).float().cuda()
             normal = cv2.cvtColor(cv2.resize(normal, size), cv2.COLOR_BGR2RGB)
             self.normal_prior = torch.from_numpy(normal).cuda().permute(2, 0, 1) / 127.5 - 1
-        elif mode == "test":
-
-            def read(key, mode):
-                a = cv2.imread(str(root / (frame[key] + ".png")), cv2.IMREAD_UNCHANGED)
-                return (
-                    torch.from_numpy(
-                        cv2.resize(a, size, interpolation=mode).astype("float32")
-                    ).cuda()
-                    / 65535
-                )
-
-            depth = read("depth_path", cv2.INTER_NEAREST)
-            self.depth = depth[..., 0] if depth.ndim == 3 else depth
-            self.depth = self.depth * meta["depth_scale"]
-            if depth.ndim == 3 and depth.shape[-1] == 4:
-                self.depth = self.depth * depth[..., 3] + 1000 * (1 - depth[..., 3])
-            self.normal = None
-            if "normal_path" in frame:
-                self.normal = read("normal_path", cv2.INTER_LINEAR)[..., [2, 1, 0]] * 2 - 1
 
 
 def cameras(root, split):
-    """Render mode uses the test poses without reading any geometric ground truth."""
-    mode = split
-    if mode == "render":
-        split = "test"
     meta = json.loads((root / f"transforms_{split}.json").read_text())
     if not meta["frames"]:
         raise ValueError(f"Empty {split} split for {root}")
-    return [Camera(root, meta, f, mode) for f in meta["frames"]]
+    return [Camera(root, meta, f, split) for f in meta["frames"]]

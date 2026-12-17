@@ -1,10 +1,8 @@
-# Data and evaluation protocol
+# Scene files and data sources
 
-The processed scenes retain the original train and test lists. The two lists share no image
-IDs within a scene. Training reads the initial point cloud, training images, camera poses and
-precomputed monocular priors. The historical preprocessing built the initial point clouds
-from RGB-D frames before the final split. This protocol does not demonstrate RGB-only
-initialization or strict exclusion of held-out geometry from initialization.
+Place each scene in `data/<scene>/` using the names below. The [model downloads](https://huggingface.co/chengkunli96/GSR2) contain weights only. Rendering requires the matching camera poses and images. Training also requires the initial point cloud and precomputed priors.
+
+The original RGB-D point clouds were built before the final split and can include held-out geometry.
 
 | Source | Scene | Train | Test | Depth multiplier |
 | --- | --- | ---: | ---: | ---: |
@@ -21,21 +19,7 @@ initialization or strict exclusion of held-out geometry from initialization.
 - `transforms_{train,test}.json` contain OpenGL camera-to-world poses and image paths without extensions. The renderer uses the horizontal field of view, square pixels, a centered principal point and half-resolution images.
 - `points3d.ply` is the exact initialization saved by the corresponding training run. `images/` contains RGB or RGBA PNGs.
 - Training priors use `mono_depth/<id>.npy` and `normals_from_pretrain_opencv/<id>.png`.
-- Test depths in `depths/` use 16-bit PNG values scaled by `depth_scale / 65535`. C3VD test normals in `normals/` use RGB components mapped to [−1, 1]. Training does not open the test maps. Unused paths in training metadata are retained for traceability.
-
-## Metrics
-
-Use the radiance branch for novel-view results. Average PSNR over RGB channels per view.
-SSIM uses an 11-pixel Gaussian window with standard deviation 1.5. LPIPS uses VGG with
-the original image tensors, without conversion to [−1, 1]. Predictions are scored before
-PNG quantization or clipping. The PBR branch is available separately using `--pbr`.
-
-Multiply rendered depths by the fixed factors above. Exclude invalid depth pixels using
-alpha and the original cutoffs of 50 for C3VD and SimCol3D and 500 for SCARED in native
-units. SimCol3D depths are in cm and are converted to mm. Take the square root of the
-mean of per-view MSEs. C3VD normal MAE compares the padded, camera-space normals
-over the image, excluding angles of 180 degrees as in the original evaluator.
-Average the resulting scene metrics with equal scene weights.
+- Rendering uses only the test camera poses, intrinsics and source image sizes. It does not require depth or normal maps.
 
 ## Sources and attribution
 
