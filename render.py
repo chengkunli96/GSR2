@@ -7,8 +7,8 @@ import numpy as np
 import torch
 from torchvision.utils import save_image
 
-from renderer import render
-from scene import SCENES, cameras
+from gsr2.renderer import render
+from gsr2.scene import SCENES, cameras
 
 
 def view_args(description):
@@ -39,7 +39,7 @@ def predict(weights, root=None, *, pbr=False, evaluate=False):
     if pbr:
         if checkpoint["iteration"] == checkpoint.get("schedule", [7000])[0]:
             raise ValueError("The initialization checkpoint has no trained reflectance branch")
-        from reflectance import Light
+        from gsr2.reflectance import Light
 
         light = Light().eval()
         light.intensity.copy_(model["light"])

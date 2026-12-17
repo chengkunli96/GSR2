@@ -6,8 +6,8 @@ from math import exp
 import torch
 import torch.nn.functional as F
 
-from gaussians import smallest_axis
-from renderer import render
+from .gaussians import smallest_axis
+from .renderer import render
 
 
 @lru_cache

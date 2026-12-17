@@ -7,11 +7,11 @@ from pathlib import Path
 import torch
 from tqdm import trange
 
-from gaussians import initialize, update_density
-from losses import geometry, photometric
-from reflectance import Light
-from renderer import render
-from scene import cameras, training_presets
+from gsr2.gaussians import initialize, update_density
+from gsr2.losses import geometry, photometric
+from gsr2.reflectance import Light
+from gsr2.renderer import render
+from gsr2.scene import cameras, training_presets
 
 
 def save(path, model, light, metadata):

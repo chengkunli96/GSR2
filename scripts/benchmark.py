@@ -2,13 +2,18 @@
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from statistics import mean
 
 import lpips
 
+# Running this file directly puts scripts/ on the import path instead of the repo root.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from evaluate import evaluate
-from scene import SCENES
+from gsr2.scene import SCENES
 
 
 def benchmark(args):

@@ -8,7 +8,7 @@ Chengkun Li, Kai Chen, Shi Qiu, Jason Ying-Kuen Chan, Qi Dou<br>
 
 [![Project Page](https://img.shields.io/badge/Project-Page-6C49DE.svg)](https://med-air.github.io/GSR2/)
 [![IROS 2025 Paper](https://img.shields.io/badge/IROS%202025-Paper-B31B1B.svg)](https://doi.org/10.1109/IROS60139.2025.11247248)
-[![Data and Evaluation](https://img.shields.io/badge/Data-Evaluation%20Protocol-228963.svg)](DATA.md)
+[![Data and Evaluation](https://img.shields.io/badge/Data-Evaluation%20Protocol-228963.svg)](docs/DATA.md)
 
 ![Two rows of synchronized RGB, depth and surface normal comparisons. The left three columns show two C3VD scenes and the right three show two SCARED scenes.](assets/teaser-2x6.gif)
 
@@ -25,9 +25,9 @@ Chengkun Li, Kai Chen, Shi Qiu, Jason Ying-Kuen Chan, Qi Dou<br>
 
 ![Radiance and reflectance branches sharing Gaussian geometry](assets/method.png)
 
-[train.py](train.py) implements the two stages in Eqs. 11 and 13. [losses.py](losses.py) combines photometric supervision with normals derived from depth and the shortest Gaussian axis.
+[train.py](train.py) implements the two stages in Eqs. 11 and 13. [losses.py](gsr2/losses.py) combines photometric supervision with normals derived from depth and the shortest Gaussian axis.
 
-For compatibility with the archived weights, [reflectance.py](reflectance.py) uses camera-space normals and world-space viewing directions. It clamps the lookup cosine and retains the specular term on back faces. Relative to Eq. 9, metallicity affects the Fresnel term and the diffuse term omits the factor `1 − m`. The diffuse cubemap convolution includes the Lambertian normalization.
+For compatibility with the archived weights, [reflectance.py](gsr2/reflectance.py) uses camera-space normals and world-space viewing directions. It clamps the lookup cosine and retains the specular term on back faces. Relative to Eq. 9, metallicity affects the Fresnel term and the diffuse term omits the factor `1 − m`. The diffuse cubemap convolution includes the Lambertian normalization.
 
 </details>
 
@@ -60,7 +60,7 @@ The installer verifies a pinned GS-IR archive and builds the rasterizer and simp
 | `C3VD-weights.zip` | Nine 20k checkpoints covering three prior settings |
 | `C3VD-initial.zip` | Nine optional 7k checkpoints before reflectance regularization (RR) |
 
-All variants use the original RGB-D point clouds, built before the final split. Initialization can therefore include held-out geometry. See the [data and evaluation protocol](DATA.md).
+All variants use the original RGB-D point clouds, built before the final split. Initialization can therefore include held-out geometry. See the [data and evaluation protocol](docs/DATA.md).
 
 ### Render and evaluate
 
@@ -68,11 +68,11 @@ With the first two archives and `SHA256SUMS` in the repository root, run the fol
 
 ```bash
 sha256sum -c SHA256SUMS
-unzip -o C3VD-data.zip
-unzip -o C3VD-weights.zip
+unzip -o C3VD-data.zip 'data/*'
+unzip -o C3VD-weights.zip 'weights/*'
 python render.py -m weights/trans_t1_a.pt
 python evaluate.py -m weights/trans_t1_a.pt
-python benchmark.py C3VD
+python scripts/benchmark.py C3VD
 ```
 
 [render.py](render.py) saves RGB and world-space normal PNGs and depth arrays in millimeters under `output/trans_t1_a/renders/`. Use `-o` to change the output directory. Add `--pbr` to render or evaluate the auxiliary branch of a 20k checkpoint.
@@ -108,11 +108,11 @@ bash scripts/c3vd.sh
 
 # 7k baselines with the optional archive
 sha256sum -c C3VD-initial.zip.sha256
-unzip -o C3VD-initial.zip
+unzip -o C3VD-initial.zip 'weights/*'
 bash scripts/c3vd.sh --initial
 ```
 
-[evaluate.py](evaluate.py) scores floating-point SH renders directly. [benchmark.py](benchmark.py) checks each scene against [reference scores](reference.json) within 0.001 for SSIM and LPIPS and 0.01 for the other metrics.
+[evaluate.py](evaluate.py) scores floating-point SH renders directly. [benchmark.py](scripts/benchmark.py) checks each scene against [reference scores](scripts/reference.json) within 0.001 for SSIM and LPIPS and 0.01 for the other metrics.
 
 - **Table III.** The 7k `dn` LPIPS is 0.324542, which rounds to 0.325. The paper reports 0.324.
 - **Table II.** The reported C3VD normal error of 35.772° matches the `none` variant. The default `dn` checkpoint gives 35.274°.
@@ -141,15 +141,15 @@ For a 606-step pipeline check, use `--smoke` with a separate output directory. F
 <details>
 <summary>Train all scenes, change priors and evaluate fresh runs</summary>
 
-Set `prior` to `none`, `depth` or `dn`. These settings control the monocular priors. The [scene presets](scene.py) use both priors at initialization for `dn` and set the normal prior weight to zero during joint training for `desc_t4_a` and `sigmoid_t2_a`.
+Set `prior` to `none`, `depth` or `dn`. These settings control the monocular priors. The [scene presets](gsr2/scene.py) use both priors at initialization for `dn` and set the normal prior weight to zero during joint training for `desc_t4_a` and `sigmoid_t2_a`.
 
 ```bash
 prior=dn
 for scene in desc_t4_a sigmoid_t2_a trans_t1_a; do
     python train.py -s "data/$scene" -m "output/$prior/$scene" --prior "$prior"
 done
-python benchmark.py C3VD --runs "output/$prior" --initial
-python benchmark.py C3VD --runs "output/$prior"
+python scripts/benchmark.py C3VD --runs "output/$prior" --initial
+python scripts/benchmark.py C3VD --runs "output/$prior"
 ```
 
 The default seed is 42. The camera sampler restarts after 7k as in the original two training jobs. CUDA kernels and adaptive density control can cause run-to-run variation. The `--runs` option reports fresh results independently of the archived reference scores.
@@ -173,6 +173,6 @@ One complete 20k run with the default `dn` preset on an A800 gave 34.060 dB PSNR
 
 ## Acknowledgments
 
-We build on [3D Gaussian Splatting](https://github.com/graphdeco-inria/gaussian-splatting), [GS-IR](https://github.com/lzhnb/GS-IR) and [nvdiffrast](https://github.com/NVlabs/nvdiffrast). See the [upstream research license](LICENSE.md) and [dataset terms](DATA.md).
+We build on [3D Gaussian Splatting](https://github.com/graphdeco-inria/gaussian-splatting), [GS-IR](https://github.com/lzhnb/GS-IR) and [nvdiffrast](https://github.com/NVlabs/nvdiffrast). See the [upstream research license](LICENSE.md) and [dataset terms](docs/DATA.md).
 
 The teaser pairs `trans_t1_a` with `dataset9k1` in the top row and `desc_t4_a` with `dataset8k0` in the bottom row. It uses our renderings of [C3VD](https://durrlab.github.io/C3VD/) by Bobrow et al. ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)) and [SCARED](https://endovissub2019-scared.grand-challenge.org/) (EndoVis 2019). The method figure by Li et al. is reproduced from the [project page](https://med-air.github.io/GSR2/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
